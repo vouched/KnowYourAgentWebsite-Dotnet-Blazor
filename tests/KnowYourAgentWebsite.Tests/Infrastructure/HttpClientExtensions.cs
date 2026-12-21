@@ -52,13 +52,14 @@ static class HttpClientExtensions
 
 		var fields = form.Elements
 			.OfType<IHtmlInputElement>()
-			.Where(static input => !string.IsNullOrEmpty(input.Name))
-			.ToDictionary(static input => input.Name!, static input => input.Value);
+			.Select(static input => (Name: input.Name ?? string.Empty, input.Value))
+			.Where(static field => field.Name.Length > 0)
+			.ToDictionary(static field => field.Name, static field => field.Value);
 
 		foreach (var (id, value) in fieldsById ?? new Dictionary<string, string>())
 		{
-			var input = form.QuerySelector<IHtmlInputElement>($"#{id}") ?? throw new AssertionException($"The '{formName}' form has no '#{id}' field");
-			fields[input.Name!] = value;
+			var fieldName = form.QuerySelector<IHtmlInputElement>($"#{id}")?.Name ?? throw new AssertionException($"The '{formName}' form has no named '#{id}' field");
+			fields[fieldName] = value;
 		}
 
 		using var content = new FormUrlEncodedContent(fields);

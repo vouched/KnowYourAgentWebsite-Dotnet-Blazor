@@ -1,6 +1,6 @@
 @page "/"
 
-<PageTitle>@SiteOptions.Value.Name · Checkpoint by Vouched sample</PageTitle>
+<PageTitle>@siteOptions.Value.Name · Checkpoint by Vouched sample</PageTitle>
 
 <section class="intro" aria-labelledby="intro-title">
 	<div class="container">
@@ -50,7 +50,7 @@
 
 				@if (_isRestartPending)
 				{
-					<div class="restart" role="status" data-restart-from="@HostInstance.Id" data-status-url="@SetupEndpoints.StatusPath.TrimStart('/')" data-testid="restart-panel">
+					<div class="restart" role="status" data-restart-from="@hostInstance.Id" data-status-url="@SetupEndpoints.StatusPath.TrimStart('/')" data-testid="restart-panel">
 						<span class="spinner" aria-hidden="true"></span>
 						<div>
 							<p class="restart__title">Saved. Restarting the app to apply your keys…</p>
@@ -346,14 +346,14 @@
 		<div class="form__fields">
 			<div class="field">
 				<label for="project-id">Project ID</label>
-				<InputText id="project-id" @bind-Value="Form!.ProjectId" autocomplete="off" spellcheck="false" placeholder="Paste your Project ID" />
-				<ValidationMessage For="() => Form!.ProjectId" />
+				<InputText id="project-id" @bind-Value="Form.ProjectId" autocomplete="off" spellcheck="false" placeholder="Paste your Project ID" />
+				<ValidationMessage For="() => Form.ProjectId" />
 			</div>
 
 			<div class="field">
 				<label for="api-key">API key <span class="field__optional">Optional</span></label>
-				<InputText id="api-key" type="password" @bind-Value="Form!.ApiKey" autocomplete="off" spellcheck="false" placeholder="sk_…" />
-				<ValidationMessage For="() => Form!.ApiKey" />
+				<InputText id="api-key" type="password" @bind-Value="Form.ApiKey" autocomplete="off" spellcheck="false" placeholder="sk_…" />
+				<ValidationMessage For="() => Form.ApiKey" />
 			</div>
 		</div>
 
@@ -369,7 +369,7 @@
 			</button>
 			<p class="form__note">
 				<Icon Name="lock" Size="14" />
-				<span>Saved to <code title="@UserSecretsStore.FilePath">@UserSecretsStore.DisplayPath</code>, outside this repository.</span>
+				<span>Saved to <code title="@userSecretsStore.FilePath">@userSecretsStore.DisplayPath</code>, outside this repository.</span>
 			</p>
 		</div>
 	</EditForm>;

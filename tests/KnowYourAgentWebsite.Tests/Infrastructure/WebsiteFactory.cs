@@ -25,7 +25,6 @@ public sealed class WebsiteFactory : WebApplicationFactory<Program>
 	readonly string _environment;
 	readonly bool _isLocalClient;
 	readonly Dictionary<string, string?> _settings;
-	readonly string _userSecretsDirectory = Path.Combine(Path.GetTempPath(), "KnowYourAgentWebsite.Tests", Guid.NewGuid().ToString("N"));
 
 	/// <param name="environment">The ASP.NET Core environment, e.g. <see cref="Environments.Development"/> to enable the local developer tools on the home page.</param>
 	/// <param name="isConfigured">Whether the site has Vouched credentials. Real user secrets are always overridden.</param>
@@ -57,7 +56,9 @@ public sealed class WebsiteFactory : WebApplicationFactory<Program>
 
 	public RecordingApplicationRestarter Restarter { get; } = new();
 
-	public string UserSecretsFilePath => Path.Combine(_userSecretsDirectory, "secrets.json");
+	public string UserSecretsDirectory { get; } = Path.Combine(Path.GetTempPath(), "KnowYourAgentWebsite.Tests", Guid.NewGuid().ToString("N"));
+
+	public string UserSecretsFilePath => Path.Combine(UserSecretsDirectory, "secrets.json");
 
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
 	{
@@ -85,7 +86,7 @@ public sealed class WebsiteFactory : WebApplicationFactory<Program>
 	{
 		base.Dispose(disposing);
 
-		if (disposing && Directory.Exists(_userSecretsDirectory))
-			Directory.Delete(_userSecretsDirectory, recursive: true);
+		if (disposing && Directory.Exists(UserSecretsDirectory))
+			Directory.Delete(UserSecretsDirectory, recursive: true);
 	}
 }

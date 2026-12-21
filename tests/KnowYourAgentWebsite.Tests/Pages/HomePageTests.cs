@@ -83,7 +83,7 @@ public sealed class HomePageTests
 			Assert.That(document.QuerySelector("[data-testid=delivery-status]").NormalizedText(), Is.EqualTo($"Delivered {SimulatedVisitor.All.Count} detections to project {WebsiteFactory.TestProjectId}."));
 			Assert.That(document.QuerySelector("[data-testid=send-traffic]").NormalizedText(), Is.EqualTo("Send again"));
 			Assert.That(StepState(document, "simulate"), Is.EqualTo("step--complete"));
-			Assert.That(document.QuerySelector("#simulate")!.Closest(".step")!.QuerySelectorAll(".icon--check"), Is.Not.Empty);
+			Assert.That(document.QuerySelector("#simulate")?.Closest(".step")?.QuerySelectorAll(".icon--check"), Is.Not.Empty);
 			Assert.That(StepState(document, "dashboard"), Is.EqualTo("step--current"));
 		}
 	}
@@ -95,7 +95,7 @@ public sealed class HomePageTests
 		using var client = factory.CreateClient();
 
 		var document = await client.GetDocumentAsync("/");
-		var elements = document.QuerySelector("#simulate")!.QuerySelectorAll("[data-testid=send-traffic], .visitors__heading");
+		var elements = document.QuerySelectorAll("#simulate [data-testid=send-traffic], #simulate .visitors__heading");
 
 		Assert.That(elements[0].GetAttribute("data-testid"), Is.EqualTo("send-traffic"));
 	}
@@ -129,7 +129,7 @@ public sealed class HomePageTests
 		{
 			Assert.That(document.QuerySelector("[data-testid=delivery-status]").NormalizedText(), Is.EqualTo(
 				"Sending simulated traffic to your dashboard requires an API key. Add yours in step 1, then send again."));
-			Assert.That(document.QuerySelector("#simulate")!.Closest(".step")!.QuerySelectorAll(".icon--check"), Is.Empty);
+			Assert.That(document.QuerySelector("#simulate")?.Closest(".step")?.QuerySelectorAll(".icon--check"), Is.Empty);
 			Assert.That(StepState(document, "simulate"), Is.EqualTo("step--current"));
 			Assert.That(StepState(document, "dashboard"), Is.EqualTo("step--upcoming"));
 			Assert.That(document.QuerySelectorAll("[data-testid=verdict]"), Has.Length.EqualTo(SimulatedVisitor.All.Count));

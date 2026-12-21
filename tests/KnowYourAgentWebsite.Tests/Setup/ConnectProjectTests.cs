@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json.Nodes;
 using KnowYourAgentWebsite.Components.Pages;
 using KnowYourAgentWebsite.Setup;
 using KnowYourAgentWebsite.Tests.Infrastructure;
@@ -60,7 +59,7 @@ public sealed class ConnectProjectTests
 		var document = await response.ReadDocumentAsync();
 		await factory.Restarter.WaitForRestartAsync(TimeSpan.FromSeconds(10));
 
-		var secrets = JsonNode.Parse(await File.ReadAllTextAsync(factory.UserSecretsFilePath))!.AsObject();
+		var secrets = await SecretsFile.ReadAsync(factory.UserSecretsFilePath);
 		using (Assert.EnterMultipleScope())
 		{
 			Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -80,7 +79,7 @@ public sealed class ConnectProjectTests
 		using var response = await client.SubmitFormAsync(Home.ConnectFormName, new Dictionary<string, string> { ["project-id"] = "my-project" });
 		await factory.Restarter.WaitForRestartAsync(TimeSpan.FromSeconds(10));
 
-		var secrets = JsonNode.Parse(await File.ReadAllTextAsync(factory.UserSecretsFilePath))!.AsObject();
+		var secrets = await SecretsFile.ReadAsync(factory.UserSecretsFilePath);
 		using (Assert.EnterMultipleScope())
 		{
 			Assert.That(secrets["Checkpoint:ProjectId"]?.GetValue<string>(), Is.EqualTo("my-project"));
@@ -93,13 +92,13 @@ public sealed class ConnectProjectTests
 	{
 		using var factory = new WebsiteFactory(Environments.Development);
 		using var client = factory.CreateClient();
-		Directory.CreateDirectory(Path.GetDirectoryName(factory.UserSecretsFilePath)!);
+		Directory.CreateDirectory(factory.UserSecretsDirectory);
 		await File.WriteAllTextAsync(factory.UserSecretsFilePath, """{ "Checkpoint:ProjectId": "old-project", "Checkpoint:ApiKey": "sk_old_project_key" }""");
 
 		using var response = await client.SubmitFormAsync(Home.ConnectFormName, new Dictionary<string, string> { ["project-id"] = "new-project", ["api-key"] = string.Empty });
 		await factory.Restarter.WaitForRestartAsync(TimeSpan.FromSeconds(10));
 
-		var secrets = JsonNode.Parse(await File.ReadAllTextAsync(factory.UserSecretsFilePath))!.AsObject();
+		var secrets = await SecretsFile.ReadAsync(factory.UserSecretsFilePath);
 		using (Assert.EnterMultipleScope())
 		{
 			Assert.That(secrets["Checkpoint:ProjectId"]?.GetValue<string>(), Is.EqualTo("new-project"));
@@ -176,8 +175,8 @@ public sealed class ConnectProjectTests
 
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(status!.InstanceId, Has.Length.EqualTo(32));
-			Assert.That(status.HasProjectId, Is.False);
+			Assert.That(status?.InstanceId, Has.Length.EqualTo(32));
+			Assert.That(status?.HasProjectId, Is.False);
 		}
 	}
 

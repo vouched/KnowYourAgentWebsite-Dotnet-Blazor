@@ -65,7 +65,8 @@ public sealed class UserSecretsStore(string? filePath) : IDisposable
 			foreach (var (key, value) in values)
 				SetValue(secrets, key, value);
 
-			Directory.CreateDirectory(Path.GetDirectoryName(secretsFilePath)!);
+			if (Path.GetDirectoryName(secretsFilePath) is string secretsDirectory)
+				Directory.CreateDirectory(secretsDirectory);
 
 			// Write to a temporary file first so a crash can never leave a half-written secrets.json behind
 			var temporaryFilePath = $"{secretsFilePath}.{Guid.NewGuid():N}.tmp";

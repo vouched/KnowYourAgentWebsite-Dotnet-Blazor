@@ -15,15 +15,10 @@ namespace KnowYourAgentWebsite.Tests.Detection;
 [TestFixture]
 public sealed class CheckpointDetectionTests
 {
-	WebsiteFactory _factory = default!;
-	HttpClient _client = default!;
+	readonly WebsiteFactory _factory = new();
+	readonly HttpClient _client;
 
-	[OneTimeSetUp]
-	public void OneTimeSetUp()
-	{
-		_factory = new WebsiteFactory();
-		_client = _factory.CreateClient();
-	}
+	public CheckpointDetectionTests() => _client = _factory.CreateClient();
 
 	[OneTimeTearDown]
 	public void OneTimeTearDown()

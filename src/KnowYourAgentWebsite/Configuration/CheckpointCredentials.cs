@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace KnowYourAgentWebsite.Configuration;
 
 /// <summary>
@@ -26,11 +28,14 @@ public sealed class CheckpointCredentials
 
 	public string? ApiKey { get; set; }
 
+	[MemberNotNullWhen(true, nameof(ProjectId))]
 	public bool HasProjectId => !string.IsNullOrWhiteSpace(ProjectId);
 
+	[MemberNotNullWhen(true, nameof(ApiKey))]
 	public bool HasApiKey => !string.IsNullOrWhiteSpace(ApiKey);
 
 	/// <summary>The server-side middleware needs both values to report detections to Vouched; the pixel only needs the Project ID.</summary>
+	[MemberNotNullWhen(true, nameof(ProjectId), nameof(ApiKey))]
 	public bool CanReportServerDetections => HasProjectId && HasApiKey;
 
 	/// <summary>Masks the API key so the home page can confirm which key is in use without ever displaying it.</summary>

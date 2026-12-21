@@ -9,7 +9,16 @@ using Microsoft.Extensions.Options;
 
 namespace KnowYourAgentWebsite.Components.Pages;
 
-public sealed partial class Home
+public sealed partial class Home(
+	LocalDeveloperAccess localDeveloperAccess,
+	UserSecretsStore userSecretsStore,
+	TrafficSimulator trafficSimulator,
+	IApplicationRestarter applicationRestarter,
+	HostInstance hostInstance,
+	IOptions<CheckpointCredentials> credentialsOptions,
+	IOptions<SiteOptions> siteOptions,
+	NavigationManager navigation,
+	ILogger<Home> logger)
 {
 	internal const string ConnectFormName = "connect-project";
 	internal const string SimulateFormName = "send-simulated-traffic";
@@ -31,40 +40,16 @@ public sealed partial class Home
 	string? _saveError;
 	SimulationReport? _report;
 
-	[Inject]
-	LocalDeveloperAccess LocalDeveloperAccess { get; set; } = default!;
-
-	[Inject]
-	UserSecretsStore UserSecretsStore { get; set; } = default!;
-
-	[Inject]
-	TrafficSimulator TrafficSimulator { get; set; } = default!;
-
-	[Inject]
-	IApplicationRestarter ApplicationRestarter { get; set; } = default!;
-
-	[Inject]
-	HostInstance HostInstance { get; set; } = default!;
-
-	[Inject]
-	IOptions<CheckpointCredentials> CredentialsOptions { get; set; } = default!;
-
-	[Inject]
-	IOptions<SiteOptions> SiteOptions { get; set; } = default!;
-
-	[Inject]
-	NavigationManager Navigation { get; set; } = default!;
-
-	[Inject]
-	ILogger<Home> Logger { get; set; } = default!;
-
 	[CascadingParameter]
 	HttpContext? HttpContext { get; set; }
 
-	[SupplyParameterFromForm(FormName = ConnectFormName)]
-	CheckpointCredentialsForm? Form { get; set; }
+	// Blazor names the posted fields after the property the inputs are bound to, which is Form
+	[SupplyParameterFromForm(Name = nameof(Form), FormName = ConnectFormName)]
+	CheckpointCredentialsForm? SubmittedForm { get; set; }
 
-	CheckpointCredentials Credentials => CredentialsOptions.Value;
+	CheckpointCredentialsForm Form { get; set; } = new();
+
+	CheckpointCredentials Credentials => credentialsOptions.Value;
 
 	bool HasProjectId => Credentials.HasProjectId;
 
@@ -73,46 +58,48 @@ public sealed partial class Home
 
 	protected override void OnInitialized()
 	{
-		_canUseDeveloperTools = LocalDeveloperAccess.IsAllowed(HttpContext);
-		_canSaveKeys = _canUseDeveloperTools && UserSecretsStore.IsAvailable;
+		_canUseDeveloperTools = localDeveloperAccess.IsAllowed(HttpContext);
+		_canSaveKeys = _canUseDeveloperTools && userSecretsStore.IsAvailable;
 
 		// The form model is only bound when it was just submitted, which keeps "Use a different project" open to show errors
-		_isEditingKeys = Form is not null;
-		Form ??= new CheckpointCredentialsForm { ProjectId = Credentials.ProjectId };
+		_isEditingKeys = SubmittedForm is not null;
+		Form = SubmittedForm ?? new CheckpointCredentialsForm { ProjectId = Credentials.ProjectId };
 	}
 
 	async Task SaveKeysAsync()
 	{
 		// Defense in depth: the form is never rendered for remote requests, but never trust a POST on its own
-		if (!_canSaveKeys || HttpContext is null || Form is null)
+		if (!_canSaveKeys || HttpContext is null || string.IsNullOrWhiteSpace(Form.ProjectId))
 			return;
+
+		var projectId = Form.ProjectId.Trim();
 
 		// A blank API key is fine (the pixel only needs the Project ID), and removes any key saved for a previous project
 		var apiKey = Form.ApiKey?.Trim();
 		var values = new Dictionary<string, string?>
 		{
-			[CheckpointCredentials.ProjectIdKey] = Form.ProjectId!.Trim(),
+			[CheckpointCredentials.ProjectIdKey] = projectId,
 			[CheckpointCredentials.ApiKeyKey] = string.IsNullOrEmpty(apiKey) ? null : apiKey,
 		};
 
 		try
 		{
-			await UserSecretsStore.SaveAsync(values, HttpContext.RequestAborted);
+			await userSecretsStore.SaveAsync(values, HttpContext.RequestAborted);
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
 		{
-			LogSaveFailed(Logger, exception, UserSecretsStore.FilePath);
+			LogSaveFailed(logger, exception, userSecretsStore.FilePath);
 			_saveError = $"Your keys couldn't be saved: {exception.Message}";
 			return;
 		}
 
-		LogSaved(Logger, values[CheckpointCredentials.ProjectIdKey]!, values[CheckpointCredentials.ApiKeyKey] is not null, UserSecretsStore.FilePath);
+		LogSaved(logger, projectId, values[CheckpointCredentials.ApiKeyKey] is not null, userSecretsStore.FilePath);
 
 		// Checkpoint reads its options once at startup, so restart the host (after this response is sent) to apply the keys
 		_isRestartPending = true;
 		HttpContext.Response.OnCompleted(() =>
 		{
-			ApplicationRestarter.ScheduleRestart(_restartDelay);
+			applicationRestarter.ScheduleRestart(_restartDelay);
 			return Task.CompletedTask;
 		});
 	}
@@ -123,13 +110,13 @@ public sealed partial class Home
 		if (!_canUseDeveloperTools || !HasProjectId || HttpContext is null)
 			return;
 
-		_report = await TrafficSimulator.SendAsync(new Uri(Navigation.BaseUri), HttpContext.RequestAborted);
+		_report = await trafficSimulator.SendAsync(new Uri(navigation.BaseUri), HttpContext.RequestAborted);
 		_isSimulatorBusy = _report is null;
 	}
 
-	string SourceUri(string path) => $"{SiteOptions.Value.RepositoryUri.AbsoluteUri.TrimEnd('/')}/blob/main/{path}";
+	string SourceUri(string path) => $"{siteOptions.Value.RepositoryUri.AbsoluteUri.TrimEnd('/')}/blob/main/{path}";
 
-	string ReadmeUri(string section) => $"{SiteOptions.Value.RepositoryUri.AbsoluteUri.TrimEnd('/')}#{section}";
+	string ReadmeUri(string section) => $"{siteOptions.Value.RepositoryUri.AbsoluteUri.TrimEnd('/')}#{section}";
 
 	static string StepClass(bool isComplete, bool isCurrent) => isComplete ? "step--complete" : isCurrent ? "step--current" : "step--upcoming";
 

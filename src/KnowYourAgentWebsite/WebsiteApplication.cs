@@ -90,20 +90,20 @@ public static partial class WebsiteApplication
 		app.MapRazorComponents<App>();
 
 		if (app.Environment.IsDevelopment())
-			app.Lifetime.ApplicationStarted.Register(static state => LogDevelopmentGuidance((WebApplication)state!), app);
+			app.Lifetime.ApplicationStarted.Register(() => LogDevelopmentGuidance(app));
 	}
 
 	static void LogDevelopmentGuidance(WebApplication app)
 	{
-		var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(WebsiteApplication).FullName!);
+		var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(WebsiteApplication));
 		var credentials = app.Services.GetRequiredService<IOptions<CheckpointCredentials>>().Value;
 
 		var siteUrl = app.Urls.OrderByDescending(static url => url.StartsWith("https", StringComparison.OrdinalIgnoreCase)).FirstOrDefault() ?? string.Empty;
 
 		if (credentials.CanReportServerDetections)
-			LogConnected(logger, credentials.ProjectId!);
+			LogConnected(logger, credentials.ProjectId);
 		else if (credentials.HasProjectId)
-			LogPixelOnly(logger, credentials.ProjectId!, siteUrl);
+			LogPixelOnly(logger, credentials.ProjectId, siteUrl);
 		else
 			LogNotConnected(logger, siteUrl);
 	}

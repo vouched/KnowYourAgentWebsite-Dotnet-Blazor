@@ -1,25 +1,27 @@
 using System.Text.Json.Nodes;
 using KnowYourAgentWebsite.Setup;
+using KnowYourAgentWebsite.Tests.Infrastructure;
 
 namespace KnowYourAgentWebsite.Tests.Setup;
 
 [TestFixture]
-public sealed class UserSecretsStoreTests
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
+public sealed class UserSecretsStoreTests : IDisposable
 {
-	string _directory = default!;
-	string _filePath = default!;
-	UserSecretsStore _store = default!;
+	readonly string _directory;
+	readonly string _secretsDirectory;
+	readonly string _filePath;
+	readonly UserSecretsStore _store;
 
-	[SetUp]
-	public void SetUp()
+	public UserSecretsStoreTests()
 	{
 		_directory = Path.Combine(Path.GetTempPath(), "KnowYourAgentWebsite.Tests", Guid.NewGuid().ToString("N"));
-		_filePath = Path.Combine(_directory, "nested", "secrets.json");
+		_secretsDirectory = Path.Combine(_directory, "nested");
+		_filePath = Path.Combine(_secretsDirectory, "secrets.json");
 		_store = new UserSecretsStore(_filePath);
 	}
 
-	[TearDown]
-	public void TearDown()
+	public void Dispose()
 	{
 		_store.Dispose();
 
@@ -39,7 +41,7 @@ public sealed class UserSecretsStoreTests
 	[Test]
 	public async Task Preserves_every_other_secret_in_the_file()
 	{
-		Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+		Directory.CreateDirectory(_secretsDirectory);
 		await File.WriteAllTextAsync(_filePath, """{ "ConnectionStrings:Db": "keep-me", "Checkpoint:ApiKey": "old" }""");
 
 		await _store.SaveAsync(new Dictionary<string, string?> { ["Checkpoint:ApiKey"] = "new" }, CancellationToken.None);
@@ -55,7 +57,7 @@ public sealed class UserSecretsStoreTests
 	[Test]
 	public async Task Writes_into_an_existing_nested_section_instead_of_creating_a_duplicate_key()
 	{
-		Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+		Directory.CreateDirectory(_secretsDirectory);
 		await File.WriteAllTextAsync(_filePath, """{ "checkpoint": { "ProjectId": "old" } }""");
 
 		await _store.SaveAsync(new Dictionary<string, string?> { ["Checkpoint:ProjectId"] = "new" }, CancellationToken.None);
@@ -71,7 +73,7 @@ public sealed class UserSecretsStoreTests
 	[Test]
 	public async Task Null_values_remove_the_key()
 	{
-		Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+		Directory.CreateDirectory(_secretsDirectory);
 		await File.WriteAllTextAsync(_filePath, """{ "Checkpoint:ProjectId": "old", "Checkpoint:ApiKey": "sk_old" }""");
 
 		await _store.SaveAsync(new Dictionary<string, string?> { ["Checkpoint:ProjectId"] = "new", ["Checkpoint:ApiKey"] = null }, CancellationToken.None);
@@ -87,7 +89,7 @@ public sealed class UserSecretsStoreTests
 	[Test]
 	public async Task Null_values_also_remove_the_key_from_a_nested_section()
 	{
-		Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+		Directory.CreateDirectory(_secretsDirectory);
 		await File.WriteAllTextAsync(_filePath, """{ "Checkpoint": { "ProjectId": "old", "ApiKey": "sk_old" } }""");
 
 		await _store.SaveAsync(new Dictionary<string, string?> { ["Checkpoint:ApiKey"] = null }, CancellationToken.None);
@@ -96,14 +98,14 @@ public sealed class UserSecretsStoreTests
 		using (Assert.EnterMultipleScope())
 		{
 			Assert.That(json["Checkpoint"]?["ProjectId"]?.GetValue<string>(), Is.EqualTo("old"));
-			Assert.That(json["Checkpoint"]!.AsObject().ContainsKey("ApiKey"), Is.False);
+			Assert.That(json["Checkpoint"]?.AsObject().ContainsKey("ApiKey"), Is.False);
 		}
 	}
 
 	[Test]
 	public async Task Reports_a_corrupt_secrets_file_instead_of_overwriting_it()
 	{
-		Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+		Directory.CreateDirectory(_secretsDirectory);
 		await File.WriteAllTextAsync(_filePath, "{ not json");
 
 		var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -111,7 +113,7 @@ public sealed class UserSecretsStoreTests
 
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(exception!.Message, Does.Contain(_filePath));
+			Assert.That(exception?.Message, Does.Contain(_filePath));
 			Assert.That(await File.ReadAllTextAsync(_filePath), Is.EqualTo("{ not json"));
 		}
 	}
@@ -121,7 +123,7 @@ public sealed class UserSecretsStoreTests
 	{
 		await _store.SaveAsync(new Dictionary<string, string?> { ["Checkpoint:ApiKey"] = "key" }, CancellationToken.None);
 
-		Assert.That(Directory.GetFiles(Path.GetDirectoryName(_filePath)!), Is.EqualTo(new[] { _filePath }));
+		Assert.That(Directory.GetFiles(_secretsDirectory), Is.EqualTo(new[] { _filePath }));
 	}
 
 	[Test]
@@ -149,7 +151,7 @@ public sealed class UserSecretsStoreTests
 		using (Assert.EnterMultipleScope())
 		{
 			Assert.That(store.IsAvailable, Is.False);
-			Assert.That(exception!.Message, Does.Contain("dotnet user-secrets init"));
+			Assert.That(exception?.Message, Does.Contain("dotnet user-secrets init"));
 		}
 	}
 
@@ -174,6 +176,5 @@ public sealed class UserSecretsStoreTests
 	public void Has_no_path_for_assemblies_without_a_UserSecretsId() =>
 		Assert.That(UserSecretsStore.GetDefaultFilePath(typeof(UserSecretsStoreTests).Assembly), Is.Null);
 
-	async Task<JsonObject> ReadJsonAsync() =>
-		JsonNode.Parse(await File.ReadAllTextAsync(_filePath), new JsonNodeOptions { PropertyNameCaseInsensitive = true })!.AsObject();
+	Task<JsonObject> ReadJsonAsync() => SecretsFile.ReadAsync(_filePath);
 }
